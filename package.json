@@ -1,0 +1,22 @@
+{
+  "name": "magpie-cv",
+  "version": "0.1.0",
+  "description": "CV 账号自带的免费托管模型，作为 magpie / OpenCode 的 provider 接入（非官方）",
+  "type": "module",
+  "main": "./opencode.mjs",
+  "exports": {
+    ".": "./opencode.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "opencode.mjs",
+    "README.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "magpie",
+    "cv"
+  ],
+  "license": "MIT"
+}
