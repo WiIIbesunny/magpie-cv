@@ -2,7 +2,7 @@
 //
 // 服务端要的“客户端身份”就三样（2026-12-26 实测）：
 //   Authorization: Bearer <cove-account-token>
-//   x-cove-version: 0.6.2
+//   x-cove-version: 0.7.0
 //   x-cove-machine: sha256("cove-machine:" + MachineGuid)
 // 令牌从 CV Code 桌面端的 ~/.cove/secrets.json 解密得到（cove-spoof/cove_token.py）。
 // 服务端不校验机器指纹：换一台机器/换 x-cove-machine 照样能用，所以只要粘贴令牌即可。
@@ -16,7 +16,7 @@ export const PROVIDER = 'cv'
 const NPM = '@ai-sdk/openai-compatible'
 const SERVER = 'https://cove-code.vercel.app'
 const BASE = `${SERVER}/api/app/v1`
-const CLIENT_VERSION = '0.6.2'
+const CLIENT_VERSION = '0.7.0'
 
 let machineCache
 
@@ -71,7 +71,57 @@ function modelRow(m) {
 }
 
 export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
-  const tokenOf = (auth) => (auth?.type === 'api' && auth.key ? String(auth.key) : '')
+  const tokenOf = (auth) => {
+    if (!auth) return ''
+    if (auth.type === 'api' && auth.key) return String(auth.key)
+    if (auth.type === 'oauth' && auth.access) return String(auth.access)
+    return ''
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+  // CV 的设备码登录：POST /api/device/start → 浏览器打开 verificationUriComplete 点同意 → 轮询 /api/device/token
+  async function deviceStart() {
+    const res = await fetchImpl(`${SERVER}/api/device/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ deviceName: 'magpie-cv' }),
+      signal: AbortSignal.timeout(20000),
+    })
+    if (!res.ok) throw new Error(`CV 设备码接口 HTTP ${res.status}`)
+    const body = await res.json()
+    if (typeof body?.deviceCode !== 'string' || typeof body?.userCode !== 'string') throw new Error('CV 没有返回设备码')
+    return body
+  }
+
+  async function devicePoll(started, signal) {
+    const deadline = Date.now() + (Number(started.expiresIn) || 600) * 1000
+    let wait = Math.max(2, Number(started.interval) || 5) * 1000
+    while (Date.now() < deadline) {
+      await sleep(wait)
+      if (signal?.aborted) throw new Error('登录已取消')
+      const res = await fetchImpl(`${SERVER}/api/device/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ deviceCode: started.deviceCode }),
+        signal: AbortSignal.timeout(20000),
+      })
+      if (res.status === 428) continue
+      if (res.status === 429) {
+        wait = Math.min(wait + 5000, 30000)
+        continue
+      }
+      if (res.status === 200) {
+        const body = await res.json()
+        if (typeof body?.accessToken === 'string') return body.accessToken
+        throw new Error('CV 的登录应答里没有 accessToken')
+      }
+      if (res.status === 403) throw new Error('登录在网页上被拒绝了')
+      if (res.status === 410) throw new Error('登录码已过期，请重新登录')
+      throw new Error(`CV 登录失败 HTTP ${res.status}`)
+    }
+    throw new Error('登录码已过期，请重新登录')
+  }
 
   async function appModels(token) {
     const res = await fetchImpl(`${SERVER}/api/app/models`, {
@@ -168,7 +218,31 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
       provider: PROVIDER,
       methods: [
         {
+          type: 'oauth',
+          label: '浏览器登录 CV 账号（设备码）',
+          async authorize(_inputs, { signal } = {}) {
+            const started = await deviceStart()
+            const url =
+              started.verificationUriComplete ||
+              `${started.verificationUri || SERVER + '/device'}?code=${encodeURIComponent(started.userCode)}`
+            return {
+              url,
+              instructions: `在浏览器里打开上面的链接并同意授权（设备码 ${started.userCode}）。同意后这里会自动完成。`,
+              method: 'auto',
+              async callback() {
+                try {
+                  const token = await devicePoll(started, signal)
+                  return { type: 'success', access: token, refresh: '', expires: 0, accountId: `cv-${fingerprint(token)}` }
+                } catch (e) {
+                  return { type: 'failed', error: e?.message ?? String(e) }
+                }
+              },
+            }
+          },
+        },
+        {
           type: 'api',
+          label: '粘贴 CV 账号令牌（手动）',
           label: '粘贴 CV 账号令牌',
           prompts: [
             {

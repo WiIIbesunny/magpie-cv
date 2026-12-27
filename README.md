@@ -6,9 +6,12 @@
 
 ```sh
 magpie plugin add github:<你的用户名>/magpie-cv     # 或本地目录：magpie plugin add ./magpie-cv
-magpie plugin login cv        # 粘贴 CV 账号令牌
+magpie plugin login cv        # 浏览器（设备码）登录：自动打开授权页，点同意即完成
 magpie provider test cv       # ✓ chat
 ```
+
+`magpie plugin login cv oauth` 走浏览器设备码：插件调 `/api/device/start` 拿授权链接，浏览器里同意后自动拿到令牌。
+第二个方法 `api` 是手动粘贴令牌（没有浏览器时用）。
 
 登录后在 agent 里用 `cv/<model>`：
 
