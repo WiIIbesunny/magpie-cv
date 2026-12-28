@@ -66,7 +66,10 @@ function modelRow(m) {
       input: vision ? { text: true, image: true } : { text: true },
       output: { text: true },
     },
-    cost: { input: 0, output: 0 },
+    cost: {
+      input: Number(m.priceIn) || 0,
+      output: Number(m.priceOut) || 0,
+    },
   }
 }
 
@@ -203,8 +206,6 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
           const rows = {}
           for (const m of all) {
             if (!m?.id || m.comingSoon) continue
-            if (m.tier !== 'free') continue
-            if (m.health && m.health !== 'available') continue
             rows[m.id] = modelRow(m)
           }
           return Object.keys(rows).length ? rows : provider.models

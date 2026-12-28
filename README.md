@@ -19,13 +19,11 @@ magpie provider test cv       # ✓ chat
 magpie claude cv/deepseek-v4.1-flash
 ```
 
-## 能用的模型
+## 模型
 
-只暴露免费档（`tier=free`）的模型；其余付费模型在 Free 账号上余额 $0，会回 `no_money`：
-
-`grok-4.7` `grok-4.6` `grok-4.5` `gpt-4o-mini` `deepseek-v4.1-flash` `deepseek-v4-pro`
-`qwen4-35b-a3b` `nemotron-3.5-lightning-30b-a3b` `nemotron-3.5-super-vl-120b-a12b`
-`nemotron-3-nano-omni-30b-a3b-reasoning` `laguna-xs-2.1`
+直接暴露上游模型目录里的全部模型（不按免费/付费过滤）：
+- `free` 档的照常能用
+- `paid` 档的按上游标价（cost），账号余额为 $0 时上游会回 `no_money`
 
 ## 怎么工作
 
