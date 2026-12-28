@@ -2,7 +2,7 @@
 //
 // 服务端要的“客户端身份”就三样（2026-12-26 实测）：
 //   Authorization: Bearer <cove-account-token>
-//   x-cove-version: 0.7.0
+//   x-cove-version: 0.8.0
 //   x-cove-machine: sha256("cove-machine:" + MachineGuid)
 // 令牌从 CV Code 桌面端的 ~/.cove/secrets.json 解密得到（cove-spoof/cove_token.py）。
 // 服务端不校验机器指纹：换一台机器/换 x-cove-machine 照样能用，所以只要粘贴令牌即可。
@@ -16,7 +16,7 @@ export const PROVIDER = 'cv'
 const NPM = '@ai-sdk/openai-compatible'
 const SERVER = 'https://cove-code.vercel.app'
 const BASE = `${SERVER}/api/app/v1`
-const CLIENT_VERSION = '0.7.0'
+const CLIENT_VERSION = '0.8.0'
 
 let machineCache
 
