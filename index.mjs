@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 
 export const PROVIDER = 'cv'
 const NPM = '@ai-sdk/openai-compatible'
-// 1.1.1 起主站换到 cove-code.pages.dev，byteworks-labs.workers.dev 是备用；旧 vercel.app 已 402 停用
+// 1.1.2 起主站换到 cove-code.pages.dev，byteworks-labs.workers.dev 是备用；旧 vercel.app 已 402 停用
 const SERVERS = ['https://cove-code.pages.dev', 'https://cove-code.byteworks-labs.workers.dev']
 const SERVER = SERVERS[0]
 const BASE = `${SERVER}/api/app/v1`
