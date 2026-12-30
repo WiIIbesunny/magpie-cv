@@ -1,8 +1,8 @@
 // magpie-cv — 把 CV Code 账号自带的免费托管模型接成 magpie / OpenCode 的 provider。
 //
-// 服务端要的“客户端身份”就三样（2026-12-26 实测）：
+// 服务端要的“客户端身份”就三样（2026-12-26 实测，1.1.1 仍一样）：
 //   Authorization: Bearer <cove-account-token>
-//   x-cove-version: 1.0.0
+//   x-cove-version: 1.1.1
 //   x-cove-machine: sha256("cove-machine:" + MachineGuid)
 // 令牌从 CV Code 桌面端的 ~/.cove/secrets.json 解密得到（cove-spoof/cove_token.py）。
 // 服务端不校验机器指纹：换一台机器/换 x-cove-machine 照样能用，所以只要粘贴令牌即可。
@@ -14,9 +14,11 @@ import { execFileSync } from 'node:child_process'
 
 export const PROVIDER = 'cv'
 const NPM = '@ai-sdk/openai-compatible'
-const SERVER = 'https://cove-code.vercel.app'
+// 1.1.1 起主站换到 cove-code.pages.dev，byteworks-labs.workers.dev 是备用；旧 vercel.app 已 402 停用
+const SERVERS = ['https://cove-code.pages.dev', 'https://cove-code.byteworks-labs.workers.dev']
+const SERVER = SERVERS[0]
 const BASE = `${SERVER}/api/app/v1`
-const CLIENT_VERSION = '1.0.0'
+const CLIENT_VERSION = '1.1.1'
 
 let machineCache
 
@@ -74,6 +76,23 @@ function modelRow(m) {
 }
 
 export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
+  let liveServer = SERVER
+
+  // 依次试两个站点（记住上次成功的那个）
+  async function request(path, init) {
+    let lastErr
+    for (const base of [liveServer, ...SERVERS.filter((x) => x !== liveServer)]) {
+      try {
+        const res = await fetchImpl(base + path, init)
+        liveServer = base
+        return res
+      } catch (e) {
+        lastErr = e
+      }
+    }
+    throw lastErr
+  }
+
   const tokenOf = (auth) => {
     if (!auth) return ''
     if (auth.type === 'api' && auth.key) return String(auth.key)
@@ -85,7 +104,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
 
   // CV 的设备码登录：POST /api/device/start → 浏览器打开 verificationUriComplete 点同意 → 轮询 /api/device/token
   async function deviceStart() {
-    const res = await fetchImpl(`${SERVER}/api/device/start`, {
+    const res = await request('/api/device/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ deviceName: 'magpie-cv' }),
@@ -103,7 +122,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
     while (Date.now() < deadline) {
       await sleep(wait)
       if (signal?.aborted) throw new Error('登录已取消')
-      const res = await fetchImpl(`${SERVER}/api/device/token`, {
+      const res = await request('/api/device/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ deviceCode: started.deviceCode }),
@@ -127,7 +146,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
   }
 
   async function appModels(token) {
-    const res = await fetchImpl(`${SERVER}/api/app/models`, {
+    const res = await request('/api/app/models', {
       headers: { ...identity(token), Accept: 'application/json' },
       signal: AbortSignal.timeout(20000),
     })
@@ -141,7 +160,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
   }
 
   async function usageOf(token) {
-    const res = await fetchImpl(`${SERVER}/api/app/usage`, {
+    const res = await request('/api/app/usage', {
       headers: { ...identity(token), Accept: 'application/json' },
       signal: AbortSignal.timeout(20000),
     })
@@ -187,7 +206,19 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
         }
       } catch {}
     }
-    return fetchImpl(url, { ...init, headers, body })
+    const from = SERVERS.find((x) => url.startsWith(x))
+    if (!from) return fetchImpl(url, { ...init, headers, body })
+    let lastErr
+    for (const base of [liveServer, ...SERVERS.filter((x) => x !== liveServer)]) {
+      try {
+        const res = await fetchImpl(base + url.slice(from.length), { ...init, headers, body })
+        liveServer = base
+        return res
+      } catch (e) {
+        lastErr = e
+      }
+    }
+    throw lastErr
   }
 
   return {
@@ -258,7 +289,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch } = {}) {
             const token = String(inputs.token || '').trim()
             if (!token) return { type: 'failed', error: '令牌为空' }
             try {
-              const res = await fetchImpl(`${SERVER}/api/app/v1/models`, {
+              const res = await request('/api/app/v1/models', {
                 headers: { ...identity(token), Accept: 'application/json' },
                 signal: AbortSignal.timeout(20000),
               })
