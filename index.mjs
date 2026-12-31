@@ -2,7 +2,7 @@
 //
 // 服务端要的“客户端身份”就三样（2026-12-26 实测，1.1.2 仍一样）：
 //   Authorization: Bearer <cove-account-token>
-//   x-cove-version: 1.3.0
+//   x-cove-version: 1.3.1
 //   x-cove-machine: sha256("cove-machine:" + MachineGuid)
 // 令牌从 CV Code 桌面端的 ~/.cove/secrets.json 解密得到（cove-spoof/cove_token.py）。
 // 服务端不校验机器指纹：换一台机器/换 x-cove-machine 照样能用，所以只要粘贴令牌即可。
@@ -14,11 +14,11 @@ import { execFileSync } from 'node:child_process'
 
 export const PROVIDER = 'cv'
 const NPM = '@ai-sdk/openai-compatible'
-// 1.3.0 起主站是 covecode.site；cove-code.pages.dev / byteworks-labs.workers.dev 仍可用；旧 vercel.app 已 402 停用
+// 1.3.1 起主站是 covecode.site；cove-code.pages.dev / byteworks-labs.workers.dev 仍可用；旧 vercel.app 已 402 停用
 const SERVERS = ['https://covecode.site', 'https://cove-code.pages.dev', 'https://cove-code.byteworks-labs.workers.dev']
 const SERVER = SERVERS[0]
 const BASE = `${SERVER}/api/app/v1`
-const CLIENT_VERSION = '1.3.0'
+const CLIENT_VERSION = '1.3.1'
 
 let machineCache
 
